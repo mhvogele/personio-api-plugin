@@ -472,4 +472,4 @@ function get_unused_fields_from_record_with_description($record, $used_fields) {
     }
 
     return $unused_fields;
-}
+}
