@@ -272,47 +272,72 @@ function build_application_data_from_record($record) {
         ['id' => 'custom_attribute_4072699', 'value' => trim($get_field_value('strase') . ' ' . $get_field_value('hausnummer'))], // Straße + Hausnummer
     ];
 
-    if ($form_name === 'Stellenangebot') {
-        personio_info("Formular-Typ: Stellenangebot");
-    } else {
-        // --- Quick-Bewerbung: zusätzliche Attribute ---
-        personio_info("Formular-Typ: Quick-Bewerbung ('$form_name')");
+    // --- Zusätzliche Attribute (Fragen) ---
+    // Früher wurden diese nur bei Formularen ≠ 'Stellenangebot' übertragen. Das Formular
+    // 'Stellenangebot' kann aber ebenfalls die Fragen enthalten (25 statt 11 Felder) – diese
+    // gingen dann verloren. Jetzt entscheidet allein, ob das Feld im Formular vorhanden ist.
+    personio_info("Formular: '$form_name'");
 
-        $extra = [
-            'custom_attribute_4135279' => 'geburtsdatum',
-            'custom_attribute_4063194' => 'bildungsabschluss',
-            'custom_attribute_4135274' => 'fachrichtung',
-            'custom_attribute_4072657' => 'relevante_berufserfahrung',
-            'custom_attribute_4135275' => 'Jobtitel',
-            'custom_attribute_4135276' => 'anforderungen',
-            'custom_attribute_4135277' => 'eintritt',
-            'custom_attribute_4135278' => 'gehalt',
-            'custom_attribute_4140453' => 'tank_stueckgut',      // Selbsteinschätzung
-            'custom_attribute_4140489' => 'berufserfahrungen',
-            'custom_attribute_4140491' => 'deutsch',
-            'custom_attribute_4140492' => 'englisch',
-            'custom_attribute_4140493' => 'weitere_sprachen',
-            'custom_attribute_4140495' => 'position',
-            'custom_attribute_4140497' => 'aktuellerjob',        // war vorher leer (Tippfehler $akutellerJob)
-            'custom_attribute_4140500' => 'schule',
-            'custom_attribute_4140501' => 'abschluss',
-            'custom_attribute_4140507' => 'beruf',
-        ];
+    $extra = [
+        'custom_attribute_4135279' => 'geburtsdatum',
+        'custom_attribute_4063194' => 'bildungsabschluss',
+        'custom_attribute_4135274' => 'fachrichtung',
+        'custom_attribute_4072657' => 'relevante_berufserfahrung',
+        'custom_attribute_4135275' => 'Jobtitel',
+        'custom_attribute_4135276' => 'anforderungen',
+        'custom_attribute_4135277' => 'eintritt',
+        'custom_attribute_4135278' => 'gehalt',
+        'custom_attribute_4140453' => 'tank_stueckgut',      // Selbsteinschätzung
+        'custom_attribute_4140489' => 'berufserfahrungen',
+        'custom_attribute_4140491' => 'deutsch',
+        'custom_attribute_4140492' => 'englisch',
+        'custom_attribute_4140493' => 'weitere_sprachen',
+        'custom_attribute_4140495' => 'position',
+        'custom_attribute_4140497' => 'aktuellerjob',        // war vorher leer (Tippfehler $akutellerJob)
+        'custom_attribute_4140500' => 'schule',
+        'custom_attribute_4140501' => 'abschluss',
+        'custom_attribute_4140507' => 'beruf',
+    ];
 
-        $not_in_form = [];
-        foreach ($extra as $attrId => $fieldId) {
-            if (!isset($raw_fields[$fieldId])) {
-                $not_in_form[] = $fieldId;
-            }
+    $mapped = 0;
+    foreach ($extra as $attrId => $fieldId) {
+        if (isset($raw_fields[$fieldId])) {
             $attributes[] = ['id' => $attrId, 'value' => $get_field_value($fieldId)];
-        }
-
-        if (!empty($not_in_form)) {
-            personio_info('ℹ️ Felder nicht im Formular vorhanden (werden leer gesendet): ' . implode(', ', $not_in_form));
+            $mapped++;
         }
     }
+    personio_info("Zusatzfragen zugeordnet: $mapped von " . count($extra));
 
     $applicationData['attributes'] = $attributes;
+
+    // --- Auffangnetz: nicht zugeordnete Felder in die Nachricht übernehmen ---
+    // Damit keine Angabe des Bewerbers verloren geht, auch wenn ein Feld (neu, umbenannt)
+    // keinem Personio-Attribut zugeordnet ist.
+    $used_fields = array_merge(
+        ['stelle', 'surename', 'lastname', 'email', 'message', 'telefon', 'ort', 'postleitzahl', 'strase', 'hausnummer', 'fileupload'],
+        array_values($extra)
+    );
+    $ignored_types = ['upload', 'hidden', 'html', 'step', 'acceptance', 'recaptcha', 'recaptcha_v3', 'honeypot', 'submit'];
+
+    $extra_lines = [];
+    $extra_ids   = [];
+    foreach (get_unused_fields_from_record_with_description($record, $used_fields) as $id => $field) {
+        $type  = $raw_fields[$id]['type'] ?? '';
+        $value = trim((string) $field['value']);
+        if ($value === '' || in_array($type, $ignored_types, true)) {
+            continue;
+        }
+        $label         = personio_beautify_label((string) $id, (array) $raw_fields[$id]);
+        $extra_lines[] = $label . ': ' . $value;
+        $extra_ids[]   = $id;
+    }
+
+    if (!empty($extra_lines)) {
+        personio_info('ℹ️ Nicht zugeordnete Felder in Nachricht übernommen: ' . implode(', ', $extra_ids));
+        $message = trim((string) $applicationData['message']);
+        $applicationData['message'] = ($message !== '' ? $message . "\n\n" : '')
+            . "Weitere Angaben aus dem Formular:\n" . implode("\n", $extra_lines);
+    }
 
     return $applicationData;
 }
