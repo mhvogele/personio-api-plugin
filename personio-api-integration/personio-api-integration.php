@@ -16,4 +16,5 @@ require_once PERSONIO_PLUGIN_PATH . 'includes/form-handler.php';
 require_once PERSONIO_PLUGIN_PATH . 'includes/admin-page.php';
 require_once PERSONIO_PLUGIN_PATH . 'includes/post-application.php';
 require_once PERSONIO_PLUGIN_PATH . 'includes/document-handler.php';
+require_once PERSONIO_PLUGIN_PATH . 'includes/form-tools.php';
 

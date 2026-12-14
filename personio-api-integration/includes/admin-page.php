@@ -75,6 +75,8 @@ function personio_api_render_admin_page() {
         <?php else: ?>
             <p style="color:#c00;">⚠️ Noch keine Jobs geladen.</p>
         <?php endif; ?>
+
+        <?php if (function_exists('personio_ft_render_section')) { personio_ft_render_section(); } ?>
     </div>
     <?php
 }
